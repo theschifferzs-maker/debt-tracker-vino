@@ -131,6 +131,10 @@ tr.catrow td:first-child .cn::after { content: " ›"; color: var(--muted) }
 .field { display: flex; flex-direction: column; gap: 2px; min-width: 0 }
 .field label { font-size: 12px; color: var(--muted) }
 .field input { border: 0; background: var(--fill); border-radius: 10px; padding: 9px 10px; width: 100%; min-width: 0 }
+.field input[type="date"] { -webkit-appearance: none; appearance: none; display: block; max-width: 100%; min-height: 40px; text-align: left }
+.field input[type="date"]::-webkit-date-and-time-value { text-align: left }
+.notein { border: 0; background: var(--fill); border-radius: 8px; padding: 6px 10px; font-size: 13px; width: 100%; color: var(--muted) }
+.notein:focus { color: var(--ink) }
 .actions { display: flex; gap: 8px }
 .btn { border: 0; border-radius: 12px; padding: 12px 16px; font-weight: 600; background: var(--gold); color: var(--on-accent); flex: 1 }
 .btn:disabled { opacity: .5; cursor: default }
@@ -237,6 +241,12 @@ tr.zero td { color: var(--muted) }
 
   <form class="card" id="form" autocomplete="off">
     <h2><span id="formTitle">จดรายการ</span><button type="button" class="x" id="cancelEdit" hidden>ยกเลิกแก้ไข</button></h2>
+    <div class="fields">
+      <div class="field"><label for="name">รายการ</label><input id="name" list="names" placeholder="เช่น ข้าวเที่ยง"></div>
+      <div class="field"><label for="date">วันที่</label><input id="date" type="date"></div>
+    </div>
+    <datalist id="names"></datalist>
+    <div class="recent" id="recent" aria-label="รายการที่ใช้บ่อย"></div>
     <div class="amount"><input id="amt" inputmode="decimal" placeholder="0" aria-label="จำนวนเงิน"><span>บาท</span></div>
     <div class="seg" role="group" aria-label="ประเภท">
       <button type="button" data-t="ใช้จ่าย" aria-pressed="true">ใช้จ่าย</button>
@@ -245,13 +255,7 @@ tr.zero td { color: var(--muted) }
     </div>
     <div class="chips" id="cats" role="group" aria-label="หมวด"></div>
     <div class="addcat" id="addCat" hidden><input id="newCat" maxlength="30" placeholder="ชื่อหมวดใหม่" aria-label="ชื่อหมวดใหม่"><button type="button" id="addCatOk">เพิ่ม</button><button type="button" class="ghost" id="addCatNo">ยกเลิก</button></div>
-    <div class="fields">
-      <div class="field"><label for="name">รายการ</label><input id="name" list="names" placeholder="เช่น ข้าวเที่ยง"></div>
-      <div class="field"><label for="date">วันที่</label><input id="date" type="date"></div>
-      <div class="field full"><label for="note">หมายเหตุ (ไม่ใส่ก็ได้)</label><input id="note"></div>
-    </div>
-    <datalist id="names"></datalist>
-    <div class="recent" id="recent" aria-label="รายการที่ใช้บ่อย"></div>
+    <input id="note" class="notein" placeholder="หมายเหตุ (ไม่ใส่ก็ได้)" aria-label="หมายเหตุ">
     <div class="actions">
       <button type="button" class="btn danger" id="del" hidden>ลบ</button>
       <button type="submit" class="btn" id="save" disabled>บันทึก</button>

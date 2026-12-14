@@ -1,5 +1,5 @@
 // Offline cache for Debt Tracker. Bump VERSION whenever any app file changes.
-const VERSION = "dt-v2";
+const VERSION = "dt-v3";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {
