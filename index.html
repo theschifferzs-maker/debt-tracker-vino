@@ -114,6 +114,18 @@ button { cursor: pointer }
 .chips { display: flex; flex-wrap: wrap; gap: 6px }
 .chips button { border: 0; background: var(--fill); border-radius: 999px; padding: 6px 12px; font-size: 14px }
 .chips button[aria-pressed="true"] { background: var(--gold); color: var(--on-accent) }
+.chips button.addc { background: none; border: 1px dashed var(--muted); color: var(--muted) }
+.addcat { display: flex; gap: 6px; align-items: center }
+.addcat input { flex: 1; min-width: 0; border: 0; background: var(--fill); border-radius: 10px; padding: 9px 10px }
+.addcat button { border: 0; border-radius: 10px; padding: 9px 12px; font-weight: 600; background: var(--gold); color: var(--on-accent) }
+.addcat button.ghost { background: var(--fill); color: var(--gold) }
+tr.catrow { cursor: pointer }
+tr.catrow td:first-child .cn::after { content: " ›"; color: var(--muted) }
+.cathead { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+.cathead button { border: 0; background: none; color: var(--gold); padding: 4px 0; font-weight: 500 }
+.catsum { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap }
+.catsum b { font-family: var(--display); font-size: 22px; font-weight: 700 }
+.catsum .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 6px }
 .fields { display: grid; grid-template-columns: 1fr 9.5em; gap: 8px }
 .fields .full { grid-column: 1 / -1 }
 .field { display: flex; flex-direction: column; gap: 2px; min-width: 0 }
@@ -232,6 +244,7 @@ tr.zero td { color: var(--muted) }
       <button type="button" data-t="จ่ายคืน" aria-pressed="false">จ่ายคืน</button>
     </div>
     <div class="chips" id="cats" role="group" aria-label="หมวด"></div>
+    <div class="addcat" id="addCat" hidden><input id="newCat" maxlength="30" placeholder="ชื่อหมวดใหม่" aria-label="ชื่อหมวดใหม่"><button type="button" id="addCatOk">เพิ่ม</button><button type="button" class="ghost" id="addCatNo">ยกเลิก</button></div>
     <div class="fields">
       <div class="field"><label for="name">รายการ</label><input id="name" list="names" placeholder="เช่น ข้าวเที่ยง"></div>
       <div class="field"><label for="date">วันที่</label><input id="date" type="date"></div>
@@ -276,6 +289,19 @@ tr.zero td { color: var(--muted) }
 <script>
 const CATS = ["อาหาร/เครื่องดื่ม","แมว","ของใช้/ซื้อของ","เดินทาง/เที่ยว","สุขภาพ","เกม/บันเทิง","Fix cost","อื่นๆ"];
 const CAT_COLORS = ["#C98B6B","#9A8FB8","#9ABDE2","#8DAA97","#C48A9A","#CDB06A","#B5B1AE","#7D8FA3"];
+const EXTRA_COLORS = ["#6FA3A8","#D29A5C","#A77FA0","#8FA35F","#C97878","#5F86B8","#B49A7A","#7FB08F"];
+const NO_CAT = "(ไม่ระบุหมวด)";
+let customCats = [];
+/* หมวดทั้งหมด = หมวดตั้งต้น + หมวดที่เพิ่มเอง + หมวดที่เจอในรายการ (เช่นจากไฟล์กู้คืน) */
+function allCats() {
+  const out = CATS.concat(customCats.filter(c => !CATS.includes(c)));
+  all().forEach(e => { if (e.t === "ใช้จ่าย" && e.c && !out.includes(e.c)) out.push(e.c); });
+  return out;
+}
+function catColor(c) {
+  const i = CATS.indexOf(c); if (i >= 0) return CAT_COLORS[i];
+  const j = allCats().indexOf(c) - CATS.length; return EXTRA_COLORS[(j < 0 ? 0 : j) % EXTRA_COLORS.length];
+}
 const TH_M = ["มกราคม","กุมภาพันธ์","มีนาคม","เมษายน","พฤษภาคม","มิถุนายน","กรกฎาคม","สิงหาคม","กันยายน","ตุลาคม","พฤศจิกายน","ธันวาคม"];
 const TH_MS = ["ม.ค.","ก.พ.","มี.ค.","เม.ย.","พ.ค.","มิ.ย.","ก.ค.","ส.ค.","ก.ย.","ต.ค.","พ.ย.","ธ.ค."];
 const $ = id => document.getElementById(id);
@@ -328,7 +354,9 @@ function renderForm() {
   document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.t === form.t));
   const cats = $("cats");
   cats.hidden = form.t !== "ใช้จ่าย";
-  cats.innerHTML = CATS.map(c => `<button type="button" data-c="${esc(c)}" aria-pressed="${c === form.c}">${esc(c)}</button>`).join("");
+  cats.innerHTML = allCats().map(c => `<button type="button" data-c="${esc(c)}" aria-pressed="${c === form.c}">${esc(c)}</button>`).join("") +
+    `<button type="button" class="addc" data-add="1">+ เพิ่มหมวด</button>`;
+  if (form.t !== "ใช้จ่าย") $("addCat").hidden = true;
   validate();
 }
 function validate() {
@@ -368,7 +396,7 @@ function renderRecent() {
 
 /* ---------- Writes (one at a time) ---------- */
 function persist() {
-  localStorage.setItem(STORE, JSON.stringify({ app: "debt-tracker", version: 1, items: all() }));
+  localStorage.setItem(STORE, JSON.stringify({ app: "debt-tracker", version: 1, items: all(), cats: customCats }));
 }
 async function writeMonth(k, items) {
   if (items.length) months[k] = items; else delete months[k];
@@ -434,14 +462,30 @@ document.querySelector(".seg").addEventListener("click", ev => {
   const b = ev.target.closest("button"); if (!b) return; form.t = b.dataset.t; renderForm();
 });
 $("cats").addEventListener("click", ev => {
-  const b = ev.target.closest("button"); if (!b) return; form.c = b.dataset.c; renderForm();
+  const b = ev.target.closest("button"); if (!b) return;
+  if (b.dataset.add) { $("addCat").hidden = false; $("newCat").value = ""; $("newCat").focus(); return; }
+  form.c = b.dataset.c; renderForm();
 });
+function addCategory() {
+  const name = $("newCat").value.trim().replace(/\s+/g, " ");
+  if (!name) { $("newCat").focus(); return; }
+  if (name === "ยืม" || name === "จ่ายคืน" || name === "ใช้จ่าย" || name === NO_CAT) { toast("ใช้ชื่อนี้เป็นหมวดไม่ได้"); return; }
+  if (allCats().includes(name)) { form.c = name; $("addCat").hidden = true; renderForm(); toast(`มีหมวด "${name}" อยู่แล้ว เลือกให้แล้ว`); return; }
+  const prev = customCats;
+  customCats = customCats.concat(name);
+  try { persist(); } catch (e) { customCats = prev; toast(failMsg({ code: "quota_exceeded" })); return; }
+  form.c = name; $("addCat").hidden = true; renderForm(); renderView();
+  toast(`เพิ่มหมวด "${name}" แล้ว`);
+}
+$("addCatOk").onclick = addCategory;
+$("addCatNo").onclick = () => { $("addCat").hidden = true; };
+$("newCat").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); addCategory(); } });
 ["amt", "date"].forEach(id => $(id).addEventListener("input", validate));
 
 /* ---------- Views ---------- */
 document.querySelector(".tabs").addEventListener("click", ev => {
   const b = ev.target.closest("button"); if (!b) return;
-  view = b.dataset.v; try { localStorage.setItem("dt.view", view); } catch (e) {}
+  view = b.dataset.v; catOpen = null; try { localStorage.setItem("dt.view", view); } catch (e) {}
   renderView();
 });
 $("prev").onclick = () => { curMonth = addMonth(curMonth, -1); renderView(); };
@@ -469,18 +513,33 @@ function renderList(items) {
   }).join("") + `<p class="hint">ปัดรายการไปทางซ้ายเพื่อแก้ไขหรือลบ</p>`;
 }
 
+let catOpen = null;
+const inCat = c => e => c === "ยืม" ? e.t === "ยืม" : c === NO_CAT ? e.t === "ใช้จ่าย" && !e.c : e.t === "ใช้จ่าย" && e.c === c;
+function catColorOf(c) { return c === "ยืม" ? "var(--borrow)" : c === NO_CAT ? "var(--muted)" : catColor(c); }
 function renderCat(items) {
-  const rows = CATS.map((c, i) => ({ c, color: CAT_COLORS[i], v: items.reduce((s, e) => s + (e.t === "ใช้จ่าย" && e.c === c ? +e.a : 0), 0) }));
+  if (catOpen) return renderCatDetail(items);
+  const rows = allCats().map(c => ({ c, color: catColor(c), v: items.filter(inCat(c)).reduce((s, e) => s + +e.a, 0) }));
   rows.push({ c: "ยืม", color: "var(--borrow)", v: sumBy(items, "ยืม") });
-  rows.push({ c: "(ไม่ระบุหมวด)", color: "var(--muted)", v: items.reduce((s, e) => s + (e.t === "ใช้จ่าย" && !e.c ? +e.a : 0), 0) });
+  rows.push({ c: NO_CAT, color: "var(--muted)", v: items.filter(inCat(NO_CAT)).reduce((s, e) => s + +e.a, 0) });
   const tot = rows.reduce((s, r) => s + r.v, 0);
-  return `<p class="note" style="margin:0">ประเภท "ใช้จ่าย" แยกตามหมวด รวมกับ "ยืม"</p><table><thead><tr><th>หมวด</th><th class="r">ยอด</th><th class="r">สัดส่วน</th></tr></thead><tbody>` +
+  return `<p class="note" style="margin:0">ประเภท "ใช้จ่าย" แยกตามหมวด รวมกับ "ยืม" · แตะหมวดเพื่อดูรายการ</p><table><thead><tr><th>หมวด</th><th class="r">ยอด</th><th class="r">สัดส่วน</th></tr></thead><tbody>` +
     rows.map(r => {
       const p = tot ? r.v / tot : 0;
-      return `<tr class="${r.v ? "" : "zero"}"><td>${esc(r.c)}<div class="pbar"><i style="width:${(p * 100).toFixed(1)}%;background:${r.color}"></i></div></td>
+      return `<tr class="catrow ${r.v ? "" : "zero"}" data-cat="${esc(r.c)}"><td><span class="cn">${esc(r.c)}</span><div class="pbar"><i style="width:${(p * 100).toFixed(1)}%;background:${r.color}"></i></div></td>
         <td class="r num">${r.v ? fmt(r.v, 2) : "–"}</td><td class="r num">${Math.round(p * 100)}%</td></tr>`;
     }).join("") +
     `<tr class="tot"><td>รวม</td><td class="r num">${fmt(tot, 2)}</td><td></td></tr></tbody></table>`;
+}
+function renderCatDetail(items) {
+  const c = catOpen, list = items.filter(inCat(c));
+  const total = list.reduce((s, e) => s + +e.a, 0);
+  const monthTot = items.reduce((s, e) => s + (e.t === "ใช้จ่าย" || e.t === "ยืม" ? +e.a : 0), 0);
+  const canRemove = customCats.includes(c) && !all().some(inCat(c));
+  const body = list.length ? renderList(list)
+    : `<div class="empty">ไม่มีรายการหมวด "${esc(c)}" ใน${mLabel(curMonth)}</div>`;
+  return `<div class="cathead"><button type="button" data-back="1">‹ ทุกหมวด</button>${canRemove ? `<button type="button" data-rmcat="1">ลบหมวดนี้</button>` : ""}</div>
+    <div class="catsum"><span><span class="dot" style="background:${catColorOf(c)}"></span>${esc(c)}</span><b class="num">${fmt2(Math.round(total * 100) / 100)} บาท</b>
+    <span class="note">${list.length} รายการ${monthTot && total ? ` · ${Math.round(total / monthTot * 100)}% ของเดือน` : ""}</span></div>${body}`;
 }
 
 /* ---------- Cumulative chart: scroll + pinch zoom ---------- */
@@ -636,6 +695,20 @@ $("content").addEventListener("pointercancel", endDrag);
 
 $("content").addEventListener("click", async ev => {
   if (suppressClick) { suppressClick = false; return; }
+  const catRow = ev.target.closest("tr[data-cat]");
+  if (catRow) { catOpen = catRow.dataset.cat; renderView(); $("view").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+  if (ev.target.closest("[data-back]")) { catOpen = null; renderView(); return; }
+  const rmc = ev.target.closest("[data-rmcat]");
+  if (rmc) {
+    if (!rmc.dataset.confirm) { rmc.dataset.confirm = "1"; rmc.textContent = "แตะอีกครั้งเพื่อลบหมวด"; return; }
+    const c = catOpen, prev = customCats;
+    if (all().some(inCat(c))) return;
+    customCats = customCats.filter(x => x !== c);
+    try { persist(); } catch (e) { customCats = prev; toast(failMsg({ code: "quota_exceeded" })); return; }
+    if (form.c === c) form.c = CATS[0];
+    catOpen = null; renderForm(); renderView(); toast(`ลบหมวด "${c}" แล้ว`);
+    return;
+  }
   const act = ev.target.closest(".acts button");
   if (act) {
     const row = act.closest(".swipe"), e = findEntry(row); closeOpen(); if (!e) return;
@@ -676,6 +749,7 @@ function setupExport() {
   b.hidden = false;
   b.onclick = async () => { if (await shareFile(`debt-tracker-${todayStr()}.csv`, csvText(), "text/csv")) toast("ส่งออกไฟล์แล้ว"); };
 }
+function cleanCats(v) { return Array.isArray(v) ? [...new Set(v.filter(c => typeof c === "string" && c.trim()).map(c => c.trim()))] : []; }
 function lastBackup() { try { return +localStorage.getItem(BK) || 0; } catch (e) { return 0; } }
 function renderBackup() {
   const t = lastBackup(), days = t ? Math.floor((Date.now() - t) / 864e5) : null;
@@ -685,7 +759,7 @@ function renderBackup() {
   if (due) $("bkBannerText").textContent = days === null ? "ยังไม่เคยสำรองข้อมูล ข้อมูลอยู่ในเครื่องนี้เครื่องเดียว" : `ไม่ได้สำรองข้อมูลมา ${days} วันแล้ว`;
 }
 async function backupNow() {
-  const json = JSON.stringify({ app: "debt-tracker", version: 1, exported: new Date().toISOString(), items: sortedItems() });
+  const json = JSON.stringify({ app: "debt-tracker", version: 1, exported: new Date().toISOString(), items: sortedItems(), cats: customCats });
   if (await shareFile(`debt-tracker-backup-${todayStr()}.json`, json, "application/json")) {
     try { localStorage.setItem(BK, String(Date.now())); } catch (e) {}
     toast("สำรองข้อมูลแล้ว"); renderBackup();
@@ -708,26 +782,27 @@ function parseCsv(text) {
 let pendingRestore = null;
 $("bkFile").addEventListener("change", async ev => {
   const f = ev.target.files[0]; ev.target.value = ""; if (!f) return;
-  let list = null;
+  let list = null, fileCats = [];
   try {
     const text = await f.text();
     if (/\.csv$/i.test(f.name)) list = parseCsv(text);
-    else { const j = JSON.parse(text); list = Array.isArray(j) ? j : j.items; }
+    else { const j = JSON.parse(text); list = Array.isArray(j) ? j : j.items; fileCats = cleanCats(j && j.cats); }
     list = (list || []).filter(e => e && /^\d{4}-\d{2}-\d{2}$/.test(e.d) && ["ใช้จ่าย", "ยืม", "จ่ายคืน"].includes(e.t));
   } catch (e) { list = null; }
   if (!list || !list.length) { toast("อ่านไฟล์นี้ไม่ได้ ใช้ไฟล์ .json ที่สำรองจากแอพนี้ หรือไฟล์ .csv ที่ส่งออกจากแอพ"); return; }
-  pendingRestore = list;
+  pendingRestore = { list, cats: fileCats };
   $("bkConfirm").hidden = false;
   $("bkConfirmText").textContent = `ไฟล์นี้มี ${list.length} รายการ จะแทนที่ข้อมูลในเครื่องตอนนี้ ${all().length} รายการ`;
 });
 $("bkCancel").onclick = () => { pendingRestore = null; $("bkConfirm").hidden = true; };
 $("bkApply").onclick = () => {
   if (!pendingRestore) return;
-  const prev = all();
-  setItems(pendingRestore);
-  try { persist(); } catch (e) { setItems(prev); toast("กู้คืนไม่สำเร็จ พื้นที่ในเครื่องไม่พอ"); return; }
+  const prev = all(), prevCats = customCats;
+  setItems(pendingRestore.list);
+  customCats = prevCats.concat(pendingRestore.cats.filter(c => !prevCats.includes(c)));
+  try { persist(); } catch (e) { setItems(prev); customCats = prevCats; toast("กู้คืนไม่สำเร็จ พื้นที่ในเครื่องไม่พอ"); return; }
   pendingRestore = null; $("bkConfirm").hidden = true;
-  toast("กู้คืนข้อมูลแล้ว"); renderAll();
+  toast("กู้คืนข้อมูลแล้ว"); renderForm(); renderAll();
 };
 $("bkSave").onclick = backupNow;
 $("bkBannerBtn").onclick = backupNow;
@@ -742,11 +817,12 @@ renderForm(); renderView();
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) { saved = null; }
   setItems((saved && saved.items) || []);
+  customCats = cleanCats(saved && saved.cats);
   loaded = true;
   const ks = Object.keys(months).sort(), now = todayStr().slice(0, 7);
   if (!months[now] && ks.length) curMonth = ks[ks.length - 1];
   $("status").textContent = ks.length ? "" : "ยังไม่มีข้อมูล จดรายการแรกจากฟอร์มด้านบน หรือกด “กู้คืนจากไฟล์” เพื่อนำข้อมูลเดิมเข้ามา";
-  renderAll();
+  renderForm(); renderAll();
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 })();
 if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
